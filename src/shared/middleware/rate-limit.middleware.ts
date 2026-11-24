@@ -1,9 +1,12 @@
 import { Request, Response, NextFunction } from "express";
+import { createHash } from "crypto";
+import { logger } from "../logger/logger";
 
 interface RateLimitOptions {
   windowMs: number;
   max: number;
   message?: string;
+  limiterName?: string;
 }
 
 interface Bucket {
@@ -12,7 +15,12 @@ interface Bucket {
 }
 
 export const rateLimit = (options: RateLimitOptions) => {
-  const { windowMs, max, message = "Too many requests, please try again later" } = options;
+  const {
+    windowMs,
+    max,
+    message = "Too many requests, please try again later",
+    limiterName = "unnamed",
+  } = options;
   const store = new Map<string, Bucket>();
 
   setInterval(() => {
@@ -38,6 +46,14 @@ export const rateLimit = (options: RateLimitOptions) => {
     if (bucket.count >= max) {
       const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       res.setHeader("Retry-After", String(retryAfterSeconds));
+      logger.warn("rate limit exceeded", {
+        limiter: limiterName,
+        method: req.method,
+        route: `${req.baseUrl}${req.path}`,
+        ip: anonymizeIp(req.ip ?? "unknown"),
+        requestId: req.requestId,
+        retryAfterSeconds,
+      });
       res.status(429).json({
         success: false,
         message,
@@ -52,3 +68,6 @@ export const rateLimit = (options: RateLimitOptions) => {
     next();
   };
 };
+
+const anonymizeIp = (ip: string): string =>
+  createHash("sha256").update(ip).digest("hex").slice(0, 12);

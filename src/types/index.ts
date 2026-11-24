@@ -80,6 +80,8 @@ export interface Config {
   backupDir: string;
   rateLimitWindowMs: number;
   rateLimitMaxRequests: number;
+  searchRateLimitWindowMs: number;
+  searchRateLimitMaxRequests: number;
   e2eDisableAuthRateLimit: boolean;
   storageProvider: "local" | "s3";
   storageLocalDir: string;

@@ -6,6 +6,17 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 const storageProvider = process.env.STORAGE_PROVIDER === "s3" ? "s3" : "local";
 
+const readPositiveInteger = (name: string, fallback: number): number => {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return fallback;
+
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive integer`);
+  }
+  return value;
+};
+
 const config: Config = {
   port: Number(process.env.PORT) || 3000,
   nodeEnv: process.env.NODE_ENV || "development",
@@ -23,8 +34,10 @@ const config: Config = {
   mongodbUri: process.env.MONGODB_URI || "mongodb://localhost:27017/hypermarket",
   mongodbBackupUri: process.env.MONGODB_BACKUP_URI || undefined,
   backupDir: process.env.BACKUP_DIR || "backups",
-  rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60_000,
-  rateLimitMaxRequests: Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 300,
+  rateLimitWindowMs: readPositiveInteger("RATE_LIMIT_WINDOW_MS", 15 * 60_000),
+  rateLimitMaxRequests: readPositiveInteger("RATE_LIMIT_MAX_REQUESTS", 300),
+  searchRateLimitWindowMs: readPositiveInteger("SEARCH_RATE_LIMIT_WINDOW_MS", 60_000),
+  searchRateLimitMaxRequests: readPositiveInteger("SEARCH_RATE_LIMIT_MAX_REQUESTS", 60),
   e2eDisableAuthRateLimit: process.env.E2E_DISABLE_AUTH_RATE_LIMIT === "true",
   storageProvider,
   storageLocalDir: process.env.STORAGE_LOCAL_DIR || path.resolve(process.cwd(), "storage"),

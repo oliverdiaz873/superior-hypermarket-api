@@ -3,6 +3,7 @@ import express from "express";
 import { rateLimit } from "../../../src/shared/middleware/rate-limit.middleware";
 import {
   isGeneralRateLimitEnabled,
+  isGeneralRateLimitExcluded,
   applyGeneralRateLimit,
 } from "../../../src/shared/middleware/general-rate-limit";
 
@@ -83,6 +84,19 @@ describe("isGeneralRateLimitEnabled", () => {
     expect(isGeneralRateLimitEnabled("production")).toBe(true);
     expect(isGeneralRateLimitEnabled("development")).toBe(true);
     expect(isGeneralRateLimitEnabled(undefined)).toBe(true);
+  });
+});
+
+describe("isGeneralRateLimitExcluded", () => {
+  it("excluye health y readiness del límite general", () => {
+    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/health" })).toBe(true);
+    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/ready" })).toBe(true);
+    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/api/health" })).toBe(true);
+  });
+
+  it("excluye preflight OPTIONS y mantiene limitadas las rutas normales", () => {
+    expect(isGeneralRateLimitExcluded({ method: "OPTIONS", path: "/api/search" })).toBe(true);
+    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/api/search" })).toBe(false);
   });
 });
 
