@@ -82,6 +82,12 @@ export interface Config {
   rateLimitMaxRequests: number;
   searchRateLimitWindowMs: number;
   searchRateLimitMaxRequests: number;
+  productDetailRateLimitWindowMs: number;
+  productDetailRateLimitMaxRequests: number;
+  catalogRateLimitWindowMs: number;
+  catalogRateLimitMaxRequests: number;
+  offersRateLimitWindowMs: number;
+  offersRateLimitMaxRequests: number;
   e2eDisableAuthRateLimit: boolean;
   storageProvider: "local" | "s3";
   storageLocalDir: string;

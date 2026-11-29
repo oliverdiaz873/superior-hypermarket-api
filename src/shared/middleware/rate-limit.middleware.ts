@@ -7,6 +7,7 @@ interface RateLimitOptions {
   max: number;
   message?: string;
   limiterName?: string;
+  keyGenerator?: (req: Request) => string[];
 }
 
 interface Bucket {
@@ -20,6 +21,7 @@ export const rateLimit = (options: RateLimitOptions) => {
     max,
     message = "Too many requests, please try again later",
     limiterName = "unnamed",
+    keyGenerator = getIpKeys,
   } = options;
   const store = new Map<string, Bucket>();
 
@@ -33,18 +35,13 @@ export const rateLimit = (options: RateLimitOptions) => {
   }, 60000).unref();
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    const key = req.ip ?? "unknown";
+    const keys = keyGenerator(req);
     const now = Date.now();
-    const bucket = store.get(key);
+    const buckets = keys.map((key) => ({ key, bucket: store.get(key) }));
+    const blocked = buckets.find(({ bucket }) => bucket && bucket.resetAt > now && bucket.count >= max);
 
-    if (!bucket || bucket.resetAt <= now) {
-      store.set(key, { count: 1, resetAt: now + windowMs });
-      next();
-      return;
-    }
-
-    if (bucket.count >= max) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    if (blocked?.bucket) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((blocked.bucket.resetAt - now) / 1000));
       res.setHeader("Retry-After", String(retryAfterSeconds));
       logger.warn("rate limit exceeded", {
         limiter: limiterName,
@@ -64,9 +61,23 @@ export const rateLimit = (options: RateLimitOptions) => {
       return;
     }
 
-    bucket.count++;
+    for (const { key, bucket } of buckets) {
+      if (!bucket || bucket.resetAt <= now) {
+        store.set(key, { count: 1, resetAt: now + windowMs });
+      } else {
+        bucket.count++;
+      }
+    }
     next();
   };
+};
+
+export const getIpKeys = (req: Request): string[] => [`ip:${req.ip ?? "unknown"}`];
+
+export const getUserAndIpKeys = (req: Request): string[] => {
+  const keys = getIpKeys(req);
+  if (req.user?.id) keys.push(`user:${req.user.id}`);
+  return keys;
 };
 
 const anonymizeIp = (ip: string): string =>
