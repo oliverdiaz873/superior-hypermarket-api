@@ -5,10 +5,25 @@ import type { Config } from "../types";
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 const storageProvider = process.env.STORAGE_PROVIDER === "s3" ? "s3" : "local";
+const nodeEnv = process.env.NODE_ENV || "development";
+
+const readRateLimitInteger = (name: string, fallback: number): number => {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") {
+    if (nodeEnv === "production") throw new Error(`${name} must be explicitly configured in production`);
+    return fallback;
+  }
+
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive integer`);
+  }
+  return value;
+};
 
 const config: Config = {
   port: Number(process.env.PORT) || 3000,
-  nodeEnv: process.env.NODE_ENV || "development",
+  nodeEnv,
   appVersion: process.env.npm_package_version ?? "1.0.0",
   corsOrigin: process.env.CORS_ORIGIN
     ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim())
@@ -23,8 +38,16 @@ const config: Config = {
   mongodbUri: process.env.MONGODB_URI || "mongodb://localhost:27017/hypermarket",
   mongodbBackupUri: process.env.MONGODB_BACKUP_URI || undefined,
   backupDir: process.env.BACKUP_DIR || "backups",
-  rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60_000,
-  rateLimitMaxRequests: Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 300,
+  rateLimitWindowMs: readRateLimitInteger("RATE_LIMIT_WINDOW_MS", 15 * 60_000),
+  rateLimitMaxRequests: readRateLimitInteger("RATE_LIMIT_MAX_REQUESTS", 300),
+  searchRateLimitWindowMs: readRateLimitInteger("SEARCH_RATE_LIMIT_WINDOW_MS", 60_000),
+  searchRateLimitMaxRequests: readRateLimitInteger("SEARCH_RATE_LIMIT_MAX_REQUESTS", 60),
+  productDetailRateLimitWindowMs: readRateLimitInteger("PRODUCT_DETAIL_RATE_LIMIT_WINDOW_MS", 60_000),
+  productDetailRateLimitMaxRequests: readRateLimitInteger("PRODUCT_DETAIL_RATE_LIMIT_MAX_REQUESTS", 120),
+  catalogRateLimitWindowMs: readRateLimitInteger("CATALOG_RATE_LIMIT_WINDOW_MS", 60_000),
+  catalogRateLimitMaxRequests: readRateLimitInteger("CATALOG_RATE_LIMIT_MAX_REQUESTS", 120),
+  offersRateLimitWindowMs: readRateLimitInteger("OFFERS_RATE_LIMIT_WINDOW_MS", 60_000),
+  offersRateLimitMaxRequests: readRateLimitInteger("OFFERS_RATE_LIMIT_MAX_REQUESTS", 120),
   e2eDisableAuthRateLimit: process.env.E2E_DISABLE_AUTH_RATE_LIMIT === "true",
   storageProvider,
   storageLocalDir: process.env.STORAGE_LOCAL_DIR || path.resolve(process.cwd(), "storage"),
