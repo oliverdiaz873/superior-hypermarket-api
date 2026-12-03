@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.git/
+.env
+.env.*
+backups/
+storage/
+.tmp/
+*.log
+Dockerfile*
+docker-compose*.yml
+compose*.yml
