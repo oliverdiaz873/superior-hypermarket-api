@@ -39,16 +39,20 @@ storefront-next          storefront-angular         dashboard
 | superior-hypermarket-storefront-angular | Customer Frontend | Angular | Tienda pública alternativa |
 | superior-hypermarket-dashboard | Admin Frontend | Angular + Material + NgRx Signals | Panel administrativo |
 | superior-hypermarket-e2e | E2E Harness | Playwright | Infraestructura E2E central del ecosistema |
+| superior-hypermarket-infrastructure | Infrastructure | Documentación y futura contenerización | Fuente de verdad de infraestructura; no contiene lógica de negocio |
 
 ### Centralized E2E Harness
 
-`hypermarket-superior-e2e` es el repositorio independiente de pruebas
+`superior-hypermarket-e2e` es el repositorio independiente de pruebas
 **End-to-End (Playwright)** del ecosistema. No contiene lógica de negocio: es
 infraestructura de validación que orquesta y valida varios repositorios a la
 vez, probando flujos completos (frontend → backend → persistencia → dashboard)
 y centralizando fixtures, helpers, configuración y specs E2E.
 
-[Centralized E2E Harness - hypermarket-superior-e2e](https://github.com/oliverdiaz873/hypermarket-superior-e2e)
+[Centralized E2E Harness - superior-hypermarket-e2e](https://github.com/oliverdiaz873/superior-hypermarket-e2e)
+
+La arquitectura de infraestructura se documenta en el repositorio independiente
+[superior-hypermarket-infrastructure](https://github.com/oliverdiaz873/superior-hypermarket-infrastructure).
 
 ### Consumed by
 
@@ -316,7 +320,7 @@ Este proyecto utiliza **Feature-Based Architecture**: cada funcionalidad del neg
 Infraestructura de testing profesional con **Jest + ts-jest + MongoDB Memory Server**.
 
 > El testing **End-to-End transversal del ecosistema** vive en el repositorio
-> `hypermarket-superior-e2e` (Playwright); este repo conserva sus unit e
+> `superior-hypermarket-e2e` (Playwright); este repo conserva sus unit e
 > integration tests (Jest + MongoMemoryServer).
 
 ### Stack

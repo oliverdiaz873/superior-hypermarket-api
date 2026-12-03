@@ -2,8 +2,9 @@ import express from "express";
 import request from "supertest";
 import cookieParser from "cookie-parser";
 import authMiddleware from "../../../src/shared/middleware/auth.middleware";
-import { USER_ID } from "../factories/user.factory";
 import { createAuthToken } from "../helpers/test-app";
+import { makeUser, USER_ID } from "../factories/user.factory";
+import * as userRepository from "../../../src/modules/users/repositories/user.repository";
 
 const buildApp = (): express.Express => {
   const app = express();
@@ -16,6 +17,11 @@ const buildApp = (): express.Express => {
 
 describe("auth.middleware", () => {
   const app = buildApp();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(userRepository, "findById").mockResolvedValue(makeUser());
+  });
 
   it("responde 401 si falta el header Authorization", async () => {
     const res = await request(app).get("/protected");
@@ -61,6 +67,27 @@ describe("auth.middleware", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user).toEqual({ id: USER_ID, email: "oliver@example.com", role: "customer" });
+  });
+
+  it("rechaza un token válido de un usuario bloqueado", async () => {
+    jest.spyOn(userRepository, "findById").mockResolvedValue(makeUser({ status: "blocked" }));
+    const token = createAuthToken({ id: USER_ID, email: "oliver@example.com", role: "customer" });
+
+    const res = await request(app).get("/protected").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Invalid or expired token");
+    expect(userRepository.findById).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it("rechaza un token válido si el usuario ya no existe", async () => {
+    jest.spyOn(userRepository, "findById").mockResolvedValue(null);
+    const token = createAuthToken({ id: USER_ID, email: "oliver@example.com", role: "customer" });
+
+    const res = await request(app).get("/protected").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("User not found");
   });
 
   it("privilegia el header Bearer sobre la cookie", async () => {

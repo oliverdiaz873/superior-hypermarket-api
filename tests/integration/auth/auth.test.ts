@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import app from "../../../src/app";
 import config from "../../../src/config";
 import { createTestUser } from "../helpers/user.helper";
+import { UserModel } from "../../../src/modules/users/models/user.model";
 import { uniqueTestIp } from "../../helpers/rate-limit.helper";
 
 const uniqueEmail = (): string =>
@@ -83,6 +84,20 @@ describe("E2E: /api/auth", () => {
       expect(cookie).toContain("HttpOnly");
       expect(cookie).toMatch(/Max-Age=\d+/i);
       expect(cookie).toContain(res.body.data.token);
+    });
+
+    it("rechaza un cliente bloqueado sin emitir token ni cookie", async () => {
+      const user = await createTestUser({ status: "blocked" });
+
+      const res = await request(app)
+        .post("/api/auth/login")
+        .set(withIp())
+        .send({ email: user.email, password: "secret123" });
+
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBe("Invalid credentials");
+      expect(res.body.data).toBeUndefined();
+      expect(res.headers["set-cookie"]).toBeUndefined();
     });
 
     it("no emite cookie si el login falla", async () => {
@@ -217,6 +232,23 @@ describe("E2E: /api/auth", () => {
 
       expect(res.status).toBe(401);
       expect(res.body.message).toBe("User not found");
+    });
+
+    it("rechaza un JWT anterior cuando el usuario es bloqueado", async () => {
+      const user = await createTestUser();
+      const login = await request(app)
+        .post("/api/auth/login")
+        .set(withIp())
+        .send({ email: user.email, password: "secret123" });
+
+      await UserModel.findByIdAndUpdate(user.id, { status: "blocked" });
+
+      const res = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${login.body.data.token}`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBe("Invalid or expired token");
     });
   });
 

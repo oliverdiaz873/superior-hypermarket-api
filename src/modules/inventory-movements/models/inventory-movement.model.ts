@@ -14,6 +14,8 @@ export interface IInventoryMovement {
   inventoryId: string;
   productId: string;
   orderId?: string;
+  operationId?: string;
+  transitionId?: string;
   type: InventoryMovementType;
   quantity: number;
   previousStock: number;
@@ -30,6 +32,8 @@ const inventoryMovementSchema = new Schema<IInventoryMovement>(
     inventoryId: { type: String, ref: "Inventory", required: true },
     productId: { type: String, ref: "Product", required: true },
     orderId: { type: String, ref: "Order" },
+    operationId: { type: String, trim: true },
+    transitionId: { type: String, trim: true },
     type: { type: String, required: true, enum: INVENTORY_MOVEMENT_TYPES },
     quantity: { type: Number, required: true, min: 0 },
     previousStock: { type: Number, required: true, min: 0 },
@@ -46,6 +50,8 @@ inventoryMovementSchema.index({ inventoryId: 1, createdAt: -1 });
 inventoryMovementSchema.index({ productId: 1, createdAt: -1 });
 inventoryMovementSchema.index({ type: 1 });
 inventoryMovementSchema.index({ orderId: 1, createdAt: -1 });
+inventoryMovementSchema.index({ operationId: 1, createdAt: -1 });
+inventoryMovementSchema.index({ transitionId: 1 }, { unique: true, partialFilterExpression: { transitionId: { $type: "string" } } });
 
 export const InventoryMovementModel = model<IInventoryMovement>(
   "InventoryMovement",
