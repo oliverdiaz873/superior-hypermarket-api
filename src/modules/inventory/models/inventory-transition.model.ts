@@ -3,7 +3,12 @@ import { toJSONOptions } from "../../../shared/utils/mongo";
 
 export const INVENTORY_TRANSITION_TYPES = ["reserve", "release", "complete_sale"] as const;
 export type InventoryTransitionType = (typeof INVENTORY_TRANSITION_TYPES)[number];
-export const INVENTORY_TRANSITION_STATUSES = ["pending", "applying", "applied", "manual_intervention"] as const;
+export const INVENTORY_TRANSITION_STATUSES = [
+  "pending",
+  "applying",
+  "applied",
+  "manual_intervention",
+] as const;
 export type InventoryTransitionStatus = (typeof INVENTORY_TRANSITION_STATUSES)[number];
 
 export interface IInventoryTransition {
@@ -31,7 +36,12 @@ const inventoryTransitionSchema = new Schema<IInventoryTransition>(
     reservationId: { type: String, ref: "CheckoutReservation" },
     productId: { type: String, ref: "Product", required: true, trim: true },
     type: { type: String, required: true, enum: INVENTORY_TRANSITION_TYPES },
-    status: { type: String, required: true, enum: INVENTORY_TRANSITION_STATUSES, default: "pending" },
+    status: {
+      type: String,
+      required: true,
+      enum: INVENTORY_TRANSITION_STATUSES,
+      default: "pending",
+    },
     quantity: { type: Number, required: true, min: 1 },
     attempt: { type: Number, required: true, min: 0, default: 0 },
     ownerId: { type: String, trim: true },
@@ -39,7 +49,7 @@ const inventoryTransitionSchema = new Schema<IInventoryTransition>(
     lastError: { type: String, trim: true },
     appliedAt: { type: Date },
   },
-  { timestamps: true, toJSON: toJSONOptions, collection: "inventory_transitions" }
+  { timestamps: true, toJSON: toJSONOptions, collection: "inventory_transitions" },
 );
 
 inventoryTransitionSchema.index({ transitionId: 1 }, { unique: true });
@@ -47,4 +57,7 @@ inventoryTransitionSchema.index({ operationId: 1, createdAt: -1 });
 inventoryTransitionSchema.index({ productId: 1, status: 1, updatedAt: 1 });
 inventoryTransitionSchema.index({ status: 1, updatedAt: 1 });
 
-export const InventoryTransitionModel = model<IInventoryTransition>("InventoryTransition", inventoryTransitionSchema);
+export const InventoryTransitionModel = model<IInventoryTransition>(
+  "InventoryTransition",
+  inventoryTransitionSchema,
+);

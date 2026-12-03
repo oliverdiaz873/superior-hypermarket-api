@@ -21,14 +21,22 @@ const checkoutIdempotencySchema = new Schema<ICheckoutIdempotency>(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     idempotencyKey: { type: String, required: true, trim: true },
     operationId: { type: String, required: true, trim: true },
-    status: { type: String, required: true, enum: CHECKOUT_IDEMPOTENCY_STATUSES, default: "pending" },
+    status: {
+      type: String,
+      required: true,
+      enum: CHECKOUT_IDEMPOTENCY_STATUSES,
+      default: "pending",
+    },
     orderId: { type: String, ref: "Order" },
     failureCode: { type: String, trim: true },
   },
-  { timestamps: true, toJSON: toJSONOptions, collection: "checkout_idempotency" }
+  { timestamps: true, toJSON: toJSONOptions, collection: "checkout_idempotency" },
 );
 
 checkoutIdempotencySchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true });
 checkoutIdempotencySchema.index({ operationId: 1 });
 
-export const CheckoutIdempotencyModel = model<ICheckoutIdempotency>("CheckoutIdempotency", checkoutIdempotencySchema);
+export const CheckoutIdempotencyModel = model<ICheckoutIdempotency>(
+  "CheckoutIdempotency",
+  checkoutIdempotencySchema,
+);

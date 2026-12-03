@@ -32,33 +32,83 @@ describe("checkout persistence indexes (MongoDB temporal)", () => {
   });
 
   it("rechaza operationId duplicado en CheckoutOperation", async () => {
-    await CheckoutOperationModel.create({ userId, operationId: "op-duplicate", idempotencyKey: "key-1" });
-    await expectDuplicate(CheckoutOperationModel.create({ userId, operationId: "op-duplicate", idempotencyKey: "key-2" }));
+    await CheckoutOperationModel.create({
+      userId,
+      operationId: "op-duplicate",
+      idempotencyKey: "key-1",
+    });
+    await expectDuplicate(
+      CheckoutOperationModel.create({
+        userId,
+        operationId: "op-duplicate",
+        idempotencyKey: "key-2",
+      }),
+    );
   });
 
   it("rechaza userId e idempotencyKey duplicados", async () => {
-    await CheckoutIdempotencyModel.create({ userId, idempotencyKey: "key-duplicate", operationId: "op-1" });
-    await expectDuplicate(CheckoutIdempotencyModel.create({ userId, idempotencyKey: "key-duplicate", operationId: "op-2" }));
+    await CheckoutIdempotencyModel.create({
+      userId,
+      idempotencyKey: "key-duplicate",
+      operationId: "op-1",
+    });
+    await expectDuplicate(
+      CheckoutIdempotencyModel.create({
+        userId,
+        idempotencyKey: "key-duplicate",
+        operationId: "op-2",
+      }),
+    );
   });
 
   it("rechaza la misma versión y dos reservas activas, pero permite versiones históricas", async () => {
-    await CheckoutReservationModel.create({ operationId: "op-r", productId: "p-1", reservationVersion: 1, quantity: 1, status: "reserved" });
+    await CheckoutReservationModel.create({
+      operationId: "op-r",
+      productId: "p-1",
+      reservationVersion: 1,
+      quantity: 1,
+      status: "reserved",
+    });
     await CheckoutReservationModel.updateOne(
       { operationId: "op-r", productId: "p-1", reservationVersion: 1 },
       { $set: { status: "released" } },
     );
 
-    await CheckoutReservationModel.create({ operationId: "op-r", productId: "p-1", reservationVersion: 2, quantity: 1, status: "reserved" });
+    await CheckoutReservationModel.create({
+      operationId: "op-r",
+      productId: "p-1",
+      reservationVersion: 2,
+      quantity: 1,
+      status: "reserved",
+    });
     await CheckoutReservationModel.updateOne(
       { operationId: "op-r", productId: "p-1", reservationVersion: 2 },
       { $set: { status: "completed" } },
     );
 
-    await CheckoutReservationModel.create({ operationId: "op-r", productId: "p-1", reservationVersion: 3, quantity: 1, status: "reserved" });
-    await expectDuplicate(CheckoutReservationModel.create({ operationId: "op-r", productId: "p-1", reservationVersion: 4, quantity: 1, status: "pending" }));
+    await CheckoutReservationModel.create({
+      operationId: "op-r",
+      productId: "p-1",
+      reservationVersion: 3,
+      quantity: 1,
+      status: "reserved",
+    });
+    await expectDuplicate(
+      CheckoutReservationModel.create({
+        operationId: "op-r",
+        productId: "p-1",
+        reservationVersion: 4,
+        quantity: 1,
+        status: "pending",
+      }),
+    );
 
-    const history = await CheckoutReservationModel.find({ operationId: "op-r", productId: "p-1" }).sort({ reservationVersion: 1 }).lean();
-    expect(history.map((reservation) => [reservation.reservationVersion, reservation.status])).toEqual([
+    const history = await CheckoutReservationModel.find({ operationId: "op-r", productId: "p-1" })
+      .sort({ reservationVersion: 1 })
+      .lean();
+    expect(
+      history.map((reservation) => [reservation.reservationVersion, reservation.status]),
+    ).toEqual([
       [1, "released"],
       [2, "completed"],
       [3, "reserved"],
@@ -66,14 +116,33 @@ describe("checkout persistence indexes (MongoDB temporal)", () => {
   });
 
   it("rechaza transitionId duplicado y acepta movimiento histórico sin transitionId", async () => {
-    const movement = { inventoryId: "i-1", productId: "p-1", type: "reserve", quantity: 1, previousStock: 10, newStock: 10, previousReservedStock: 0, newReservedStock: 1, reason: "order_reserved", transitionId: "tr-1" } as const;
+    const movement = {
+      inventoryId: "i-1",
+      productId: "p-1",
+      type: "reserve",
+      quantity: 1,
+      previousStock: 10,
+      newStock: 10,
+      previousReservedStock: 0,
+      newReservedStock: 1,
+      reason: "order_reserved",
+      transitionId: "tr-1",
+    } as const;
     await InventoryMovementModel.create(movement);
     await expectDuplicate(InventoryMovementModel.create(movement));
-    await expect(InventoryMovementModel.create({ ...movement, transitionId: undefined })).resolves.toBeDefined();
+    await expect(
+      InventoryMovementModel.create({ ...movement, transitionId: undefined }),
+    ).resolves.toBeDefined();
   });
 
   it("rechaza transitionId duplicado en InventoryTransition", async () => {
-    const transition = { transitionId: "tr-duplicate", operationId: "op-t", productId: "p-1", type: "reserve", quantity: 1 } as const;
+    const transition = {
+      transitionId: "tr-duplicate",
+      operationId: "op-t",
+      productId: "p-1",
+      type: "reserve",
+      quantity: 1,
+    } as const;
     await InventoryTransitionModel.create(transition);
     await expectDuplicate(InventoryTransitionModel.create(transition));
   });
@@ -86,6 +155,8 @@ describe("checkout persistence indexes (MongoDB temporal)", () => {
   });
 
   it("rechaza operationId vacío cuando se proporciona", async () => {
-    await expect(OrderModel.create(orderData("   "))).rejects.toMatchObject({ name: "ValidationError" });
+    await expect(OrderModel.create(orderData("   "))).rejects.toMatchObject({
+      name: "ValidationError",
+    });
   });
 });

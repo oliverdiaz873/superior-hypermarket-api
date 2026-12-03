@@ -42,11 +42,14 @@ const checkoutOperationSchema = new Schema<ICheckoutOperation>(
     recoveryRequired: { type: Boolean, default: false },
     completedAt: { type: Date },
   },
-  { timestamps: true, toJSON: toJSONOptions, collection: "checkout_operations" }
+  { timestamps: true, toJSON: toJSONOptions, collection: "checkout_operations" },
 );
 
 checkoutOperationSchema.index({ operationId: 1 }, { unique: true });
 checkoutOperationSchema.index({ userId: 1, createdAt: -1 });
 checkoutOperationSchema.index({ phase: 1, updatedAt: 1 });
 
-export const CheckoutOperationModel = model<ICheckoutOperation>("CheckoutOperation", checkoutOperationSchema);
+export const CheckoutOperationModel = model<ICheckoutOperation>(
+  "CheckoutOperation",
+  checkoutOperationSchema,
+);
