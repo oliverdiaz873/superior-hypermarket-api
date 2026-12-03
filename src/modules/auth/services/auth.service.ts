@@ -46,6 +46,10 @@ export const login = async (email: string, password: string): Promise<{ token: s
     throw new UnauthorizedError("Invalid credentials");
   }
 
+  if (user.status === "blocked") {
+    throw new UnauthorizedError("Invalid credentials");
+  }
+
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) {
     throw new UnauthorizedError("Invalid credentials");

@@ -2,8 +2,9 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import config from "../../config";
 import type { JwtPayload } from "../../types";
+import * as userRepository from "../../modules/users/repositories/user.repository";
 
-const authMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+const authMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const authHeader = req.headers.authorization;
   let token: string | undefined;
 
@@ -25,6 +26,26 @@ const authMiddleware = (req: Request, res: Response, next: NextFunction): void =
 
   try {
     const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
+
+    const user = await userRepository.findById(decoded.id);
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: "User not found",
+        statusCode: 401,
+      });
+      return;
+    }
+
+    if (user.status === "blocked") {
+      res.status(401).json({
+        success: false,
+        message: "Invalid or expired token",
+        statusCode: 401,
+      });
+      return;
+    }
+
     req.user = { id: decoded.id, email: decoded.email, role: decoded.role };
     next();
   } catch (_error) {

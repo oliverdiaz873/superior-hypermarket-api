@@ -13,7 +13,8 @@ export const isGeneralRateLimitEnabled = (nodeEnv: string | undefined): boolean 
   nodeEnv !== "test";
 
 export const isGeneralRateLimitExcluded = (req: Pick<Request, "method" | "path">): boolean =>
-  req.method === "OPTIONS" || new Set(["/health", "/ready", "/api/health"]).has(req.path);
+  req.method === "OPTIONS" ||
+  new Set(["/health", "/ready", "/api/health", "/api/search"]).has(req.path);
 
 export const applyGeneralRateLimit = (req: Request, res: Response, next: NextFunction): void => {
   if (

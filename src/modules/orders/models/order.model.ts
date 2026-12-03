@@ -35,6 +35,8 @@ export interface IOrder {
   id: string;
   userId: Types.ObjectId;
   idempotencyKey?: string;
+  operationId?: string;
+  cancellationReason?: string;
   orderNumber?: string;
   items: IOrderItem[];
   shippingAddress?: IShippingAddress;
@@ -100,6 +102,15 @@ const orderSchema = new Schema<IOrder>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     idempotencyKey: { type: String, trim: true },
+    operationId: {
+      type: String,
+      trim: true,
+      validate: {
+        validator: (value: string) => value.trim().length > 0,
+        message: "operationId cannot be empty",
+      },
+    },
+    cancellationReason: { type: String, trim: true },
     orderNumber: { type: String, trim: true },
     items: { type: [orderItemSchema], required: true },
     shippingAddress: { type: shippingAddressSchema },
@@ -128,6 +139,10 @@ const orderSchema = new Schema<IOrder>(
 );
 
 orderSchema.index({ userId: 1 });
+orderSchema.index(
+  { operationId: 1 },
+  { unique: true, partialFilterExpression: { operationId: { $type: "string" } } }
+);
 orderSchema.index(
   { userId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }

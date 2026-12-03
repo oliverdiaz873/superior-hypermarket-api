@@ -356,6 +356,7 @@ export interface User {
   password: string;
   role: UserRole;
   phone?: string;
+  status?: CustomerStatus;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -130,11 +130,12 @@ describe("isGeneralRateLimitExcluded", () => {
     expect(isGeneralRateLimitExcluded({ method: "GET", path: "/health" })).toBe(true);
     expect(isGeneralRateLimitExcluded({ method: "GET", path: "/ready" })).toBe(true);
     expect(isGeneralRateLimitExcluded({ method: "GET", path: "/api/health" })).toBe(true);
+    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/api/search" })).toBe(true);
   });
 
   it("excluye preflight OPTIONS y mantiene limitadas las rutas normales", () => {
     expect(isGeneralRateLimitExcluded({ method: "OPTIONS", path: "/api/search" })).toBe(true);
-    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/api/search" })).toBe(false);
+    expect(isGeneralRateLimitExcluded({ method: "GET", path: "/api/products" })).toBe(false);
   });
 });
 

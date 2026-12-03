@@ -133,6 +133,27 @@ describe("auth.service", () => {
       expect(result).toEqual({ token: "token-abc", user: expect.not.objectContaining({ password: expect.any(String) }) });
     });
 
+    it("rechaza un usuario bloqueado sin comparar la contraseña ni generar JWT", async () => {
+      const user = makeUser({ status: "blocked" });
+      mockUserRepository.findByEmail.mockResolvedValue(user);
+      mockCompare.mockResolvedValue(true);
+
+      await expect(authService.login(user.email, "secret123")).rejects.toThrow("Invalid credentials");
+
+      expect(mockCompare).not.toHaveBeenCalled();
+      expect(mockSign).not.toHaveBeenCalled();
+    });
+
+    it("mantiene el login permitido para un usuario pending", async () => {
+      const user = makeUser({ status: "pending" });
+      mockUserRepository.findByEmail.mockResolvedValue(user);
+      mockCompare.mockResolvedValue(true);
+      mockSign.mockReturnValue("token-pending");
+
+      await expect(authService.login(user.email, "secret123")).resolves.toMatchObject({ token: "token-pending" });
+      expect(mockSign).toHaveBeenCalled();
+    });
+
     it("lanza Error si JWT_SECRET no está configurado", async () => {
       config.jwtSecret = "";
       mockUserRepository.findByEmail.mockResolvedValue(makeUser());

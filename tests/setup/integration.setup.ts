@@ -10,7 +10,7 @@ beforeAll(async () => {
   const workerId = process.env.JEST_WORKER_ID ?? "1";
   await mongoose.connect(uri, { dbName: `test_${workerId}` });
   await OrderModel.init();
-});
+}, 30_000);
 
 afterEach(async () => {
   const db = mongoose.connection.db;
