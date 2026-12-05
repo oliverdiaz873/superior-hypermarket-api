@@ -1,27 +1,22 @@
-import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { connectDB } from "../config/database";
 import { CategoryModel } from "../modules/categories/models/category.model";
 import { ProductModel } from "../modules/products/models/product.model";
 import { OfferModel } from "../modules/offers/models/offer.model";
 import { InventoryModel } from "../modules/inventory/models/inventory.model";
-import { UserModel } from "../modules/users/models/user.model";
 import { buildSubcategoryMap, mapProduct } from "./seed.mapper";
 import categoriesData from "../modules/categories/data/categories.data";
 import productsData from "../modules/products/data/products.data";
 import offersData from "../modules/offers/data/offers.data";
 
-const SALT_ROUNDS = 10;
-
 const seed = async (): Promise<void> => {
   await connectDB();
 
-  const [categoriesCount, productsCount, offersCount, inventoryCount, usersCount] = await Promise.all([
+  const [categoriesCount, productsCount, offersCount, inventoryCount] = await Promise.all([
     CategoryModel.countDocuments(),
     ProductModel.countDocuments(),
     OfferModel.countDocuments(),
     InventoryModel.countDocuments(),
-    UserModel.countDocuments(),
   ]);
 
   const subcategoryNames = buildSubcategoryMap();
@@ -73,19 +68,6 @@ const seed = async (): Promise<void> => {
     console.log(`[seed] Inventario insertado: ${inventory.length}`);
   } else {
     console.log(`[seed] Inventario ya existente (${inventoryCount}), omitido`);
-  }
-
-  if (usersCount === 0) {
-    const hashedPassword = bcrypt.hashSync("123456", SALT_ROUNDS);
-    const users = [
-      { name: "Oliver Diaz", email: "oliver@email.com", password: hashedPassword, role: "admin" },
-      { name: "Maria Garcia", email: "maria@email.com", password: hashedPassword, role: "customer" },
-      { name: "Carlos Lopez", email: "carlos@email.com", password: hashedPassword, role: "customer" },
-    ];
-    await UserModel.insertMany(users);
-    console.log(`[seed] Usuarios insertados: ${users.length}`);
-  } else {
-    console.log(`[seed] Usuarios ya existentes (${usersCount}), omitido`);
   }
 
   await mongoose.disconnect();
