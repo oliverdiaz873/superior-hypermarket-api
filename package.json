@@ -10,6 +10,7 @@
     "format:check": "node scripts/format-check.js",
     "start": "node dist/server.js",
     "seed": "tsx src/database/seed.ts",
+    "admin:create": "tsx scripts/create_admin.ts",
     "seed:storage": "tsx scripts/seed-storage.ts",
     "clear": "tsx src/database/clear.ts",
     "clear:seed": "npm run clear && npm run seed",
