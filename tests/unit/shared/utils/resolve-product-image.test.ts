@@ -7,10 +7,11 @@ jest.mock("../../../../src/shared/storage/storage.factory", () => ({
 
 const getStorageProviderMock = getStorageProvider as jest.Mock;
 
-const makeProvider = (publicUrl: (key: string) => string) => ({
+const makeProvider = (publicUrl: (key: string) => string, presignedGetUrl?: (key: string) => Promise<string>) => ({
   name: "local" as const,
   getPresignedUploadUrl: jest.fn(),
   getPublicUrl: jest.fn(publicUrl),
+  ...(presignedGetUrl ? { getPresignedGetUrl: jest.fn(presignedGetUrl) } : {}),
   objectExists: jest.fn(),
   inspectImage: jest.fn(),
   listObjects: jest.fn(),
@@ -26,19 +27,19 @@ describe("resolveProductImageUrl", () => {
     jest.clearAllMocks();
   });
 
-  it("imageKey + updatedAt -> URL pública + ?v=", () => {
+  it("imageKey + updatedAt -> URL pública + ?v=", async () => {
     getStorageProviderMock.mockReturnValue(makeProvider((key) => `https://cdn.test/${key}`));
 
-    const url = resolveProductImageUrl({ imageKey: "products/tablets/tablet-tcl.png", updatedAt });
+    const url = await resolveProductImageUrl({ imageKey: "products/tablets/tablet-tcl.png", updatedAt });
 
     expect(getStorageProviderMock).toHaveBeenCalled();
     expect(url).toBe(`https://cdn.test/products/tablets/tablet-tcl.png${bust}`);
   });
 
-  it("imageKey sin updatedAt -> URL sin ?v=", () => {
+  it("imageKey sin updatedAt -> URL sin ?v=", async () => {
     getStorageProviderMock.mockReturnValue(makeProvider((key) => `https://cdn.test/${key}`));
 
-    const url = resolveProductImageUrl({
+    const url = await resolveProductImageUrl({
       imageKey: "products/tablets/tablet-tcl.png",
       updatedAt: undefined,
     });
@@ -46,49 +47,84 @@ describe("resolveProductImageUrl", () => {
     expect(url).toBe("https://cdn.test/products/tablets/tablet-tcl.png");
   });
 
-  it("imageKey + getPublicUrl() falla -> null", () => {
+  it("provider con getPresignedGetUrl -> URL devuelta intacta, sin parámetro v", async () => {
+    const signed = "https://bucket.t3.storage.dev/products/a/b.webp?X-Amz-Signature=abc&X-Amz-Expires=604800";
+    getStorageProviderMock.mockReturnValue(
+      makeProvider((key) => `https://cdn.test/${key}`, async () => signed),
+    );
+
+    const url = await resolveProductImageUrl({ imageKey: "products/a/b.webp", updatedAt });
+
+    expect(url).toBe(signed);
+    expect(url).not.toContain("v=");
+  });
+
+  it("fallback getPublicUrl conserva el cache-bust ?v=", async () => {
+    getStorageProviderMock.mockReturnValue(makeProvider((key) => `https://cdn.test/${key}`));
+
+    const url = await resolveProductImageUrl({ imageKey: "products/a/b.webp", updatedAt });
+
+    expect(url).toBe(`https://cdn.test/products/a/b.webp${bust}`);
+  });
+
+  it("getPresignedGetUrl falla -> null", async () => {
+    getStorageProviderMock.mockReturnValue(
+      makeProvider(
+        (key) => `https://cdn.test/${key}`,
+        async () => {
+          throw new Error("sign failed");
+        },
+      ),
+    );
+
+    const url = await resolveProductImageUrl({ imageKey: "products/a/b.webp", updatedAt });
+
+    expect(url).toBeNull();
+  });
+
+  it("imageKey + getPublicUrl() falla -> null", async () => {
     getStorageProviderMock.mockReturnValue(
       makeProvider(() => {
         throw new Error("Invalid storage key");
       }),
     );
 
-    const url = resolveProductImageUrl({ imageKey: "../escape.webp", updatedAt });
+    const url = await resolveProductImageUrl({ imageKey: "../escape.webp", updatedAt });
 
     expect(url).toBeNull();
   });
 
-  it("https://... -> URL + ?v=", () => {
-    const url = resolveProductImageUrl({ image: "https://example.com/arroz.png", updatedAt });
+  it("https://... -> URL + ?v=", async () => {
+    const url = await resolveProductImageUrl({ image: "https://example.com/arroz.png", updatedAt });
 
     expect(getStorageProviderMock).not.toHaveBeenCalled();
     expect(url).toBe(`https://example.com/arroz.png${bust}`);
   });
 
-  it("https://...?foo=1 -> URL + &v=", () => {
-    const url = resolveProductImageUrl({ image: "https://example.com/arroz.png?foo=1", updatedAt });
+  it("https://...?foo=1 -> URL + &v=", async () => {
+    const url = await resolveProductImageUrl({ image: "https://example.com/arroz.png?foo=1", updatedAt });
 
     expect(url).toBe(
       `https://example.com/arroz.png?foo=1&v=${encodeURIComponent(updatedAt.toISOString())}`,
     );
   });
 
-  it("/uploads/... -> URL + ?v=", () => {
-    const url = resolveProductImageUrl({ image: "/uploads/products/example.png", updatedAt });
+  it("/uploads/... -> URL + ?v=", async () => {
+    const url = await resolveProductImageUrl({ image: "/uploads/products/example.png", updatedAt });
 
     expect(url).toBe(`/uploads/products/example.png${bust}`);
   });
 
-  it("null/undefined -> null", () => {
-    expect(resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt })).toBeNull();
+  it("null/undefined -> null", async () => {
+    expect(await resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt })).toBeNull();
     expect(
-      resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt: undefined }),
+      await resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt: undefined }),
     ).toBeNull();
-    expect(resolveProductImageUrl({} as never)).toBeNull();
+    expect(await resolveProductImageUrl({} as never)).toBeNull();
   });
 
-  it("products/... sin imageKey -> null (no reintroduce bug legacy)", () => {
-    const url = resolveProductImageUrl({ image: "products/tablets/tablet-tcl.png", updatedAt });
+  it("products/... sin imageKey -> null (no reintroduce bug legacy)", async () => {
+    const url = await resolveProductImageUrl({ image: "products/tablets/tablet-tcl.png", updatedAt });
 
     expect(getStorageProviderMock).not.toHaveBeenCalled();
     expect(url).toBeNull();

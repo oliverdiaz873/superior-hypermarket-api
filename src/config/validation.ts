@@ -64,11 +64,12 @@ const validateConfig = (config: Config): ConfigError[] => {
   }
 
   if (config.storageProvider === "s3") {
-    if (!config.r2AccountId) errors.push({ field: "R2_ACCOUNT_ID", message: "is required when STORAGE_PROVIDER=s3" });
-    if (!config.r2AccessKeyId) errors.push({ field: "R2_ACCESS_KEY_ID", message: "is required when STORAGE_PROVIDER=s3" });
-    if (!config.r2SecretAccessKey) errors.push({ field: "R2_SECRET_ACCESS_KEY", message: "is required when STORAGE_PROVIDER=s3" });
-    if (!config.r2Bucket) errors.push({ field: "R2_BUCKET", message: "is required when STORAGE_PROVIDER=s3" });
-    if (!config.r2PublicUrl) errors.push({ field: "R2_PUBLIC_URL", message: "is required when STORAGE_PROVIDER=s3" });
+    if (!config.s3Endpoint && !config.r2AccountId) {
+      errors.push({ field: "S3_ENDPOINT", message: "is required when STORAGE_PROVIDER=s3 (or R2_ACCOUNT_ID)" });
+    }
+    if (!config.s3AccessKeyId) errors.push({ field: "S3_ACCESS_KEY_ID", message: "is required when STORAGE_PROVIDER=s3" });
+    if (!config.s3SecretAccessKey) errors.push({ field: "S3_SECRET_ACCESS_KEY", message: "is required when STORAGE_PROVIDER=s3" });
+    if (!config.s3Bucket) errors.push({ field: "S3_BUCKET", message: "is required when STORAGE_PROVIDER=s3" });
   }
 
   return errors;

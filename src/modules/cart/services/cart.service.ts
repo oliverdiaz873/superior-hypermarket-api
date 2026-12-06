@@ -58,7 +58,7 @@ const resolveItem = async (item: CartItemStored): Promise<CartItem | null> => {
     discountPercentage,
     isOffer: originalPrice !== undefined && originalPrice > unitPrice,
     quantity: item.quantity,
-    image: resolveProductImageUrl(product) ?? "",
+    image: (await resolveProductImageUrl(product)) ?? "",
     unit: product.unit,
     unitQuantity: product.unitQuantity,
   };

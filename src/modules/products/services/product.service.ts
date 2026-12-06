@@ -101,9 +101,8 @@ const validateTranslationsPatch = (translations: ProductTranslationsPatch): void
 
 export const getAll = async (lang?: unknown): Promise<PublicProduct[]> => {
   const products = await productRepository.findAll();
-  return products
-    .filter((product) => isPubliclyVisible(product))
-    .map((product) => toPublicProduct(product, normalizeLang(lang)));
+  const visible = products.filter((product) => isPubliclyVisible(product));
+  return Promise.all(visible.map((product) => toPublicProduct(product, normalizeLang(lang))));
 };
 
 export const getById = async (id: string, rawLang?: unknown): Promise<PublicProduct> => {
@@ -449,7 +448,7 @@ export const getPage = async (
   });
 
   return {
-    data: result.items.map((product) => toPublicProduct(product, lang)),
+    data: await Promise.all(result.items.map((product) => toPublicProduct(product, lang))),
     pagination: result.pagination,
   };
 };
@@ -487,7 +486,7 @@ export const getAdminPage = async (
   });
 
   return {
-    data: result.items.map((product) => toAdminProduct(product)),
+    data: await Promise.all(result.items.map((product) => toAdminProduct(product))),
     pagination: result.pagination,
   };
 };

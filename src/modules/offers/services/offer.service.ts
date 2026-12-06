@@ -52,7 +52,7 @@ export const getAll = async (rawLang?: unknown): Promise<OfferResponse[]> => {
         ? Math.round(((offer.originalPrice - offer.discountPrice) / offer.originalPrice) * 100)
         : 0;
 
-      const pub = toPublicProduct(product, lang);
+      const pub = await toPublicProduct(product, lang);
 
       return {
         id: pub.id,

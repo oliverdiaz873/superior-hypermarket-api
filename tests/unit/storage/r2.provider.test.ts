@@ -11,6 +11,7 @@ jest.mock("@aws-sdk/s3-request-presigner", () => ({
 jest.mock("@aws-sdk/client-s3", () => ({
   S3Client: jest.fn().mockImplementation(() => ({ send: (...args: unknown[]) => mockSend(...args) })),
   PutObjectCommand: jest.fn().mockImplementation((input: unknown) => input),
+  GetObjectCommand: jest.fn().mockImplementation((input: unknown) => input),
   HeadObjectCommand: jest.fn().mockImplementation((input: unknown) => input),
   DeleteObjectCommand: jest.fn().mockImplementation((input: unknown) => input),
   ListObjectsV2Command: jest.fn().mockImplementation((input: unknown) => input),
@@ -121,5 +122,50 @@ it("deletePrefix rechaza prefijos inseguros", async () => {
     await provider.deletePrefix("products/abc");
 
     expect(mockSend).toHaveBeenCalledTimes(3);
+  });
+
+  describe("getPresignedGetUrl", () => {
+    const WINDOW = 6 * 60 * 60;
+    const TTL = 7 * 24 * 60 * 60;
+
+    it("firma con signingDate anclado al inicio de la ventana y expiresIn = TTL SigV4 (7d)", async () => {
+      mockGetSignedUrl.mockResolvedValue("https://signed.example.com/get");
+      const now = new Date("2026-06-15T13:37:00.000Z"); // dentro de la ventana 12:00-18:00 UTC
+
+      const url = await provider.getPresignedGetUrl("products/abc/original.webp", now);
+
+      expect(url).toBe("https://signed.example.com/get");
+      expect(mockGetSignedUrl).toHaveBeenCalledTimes(1);
+      const options = mockGetSignedUrl.mock.calls[0][2] as { expiresIn: number; signingDate: Date };
+      expect(options.expiresIn).toBe(TTL);
+      expect(WINDOW + TTL).toBeGreaterThan(7 * 24 * 60 * 60); // el SDK rechaza >7d: por eso expiresIn=TTL
+      expect(options.signingDate.toISOString()).toBe("2026-06-15T12:00:00.000Z");
+    });
+
+    it("dos instantes de la misma ventana producen idénticos argumentos de firma", async () => {
+      mockGetSignedUrl.mockResolvedValue("https://signed.example.com/get");
+
+      await provider.getPresignedGetUrl("products/abc/a.webp", new Date("2026-06-15T12:00:01.000Z"));
+      await provider.getPresignedGetUrl("products/abc/a.webp", new Date("2026-06-15T17:59:59.000Z"));
+
+      const [first, second] = mockGetSignedUrl.mock.calls.map((c) => c[2]);
+      expect(first).toEqual(second);
+    });
+
+    it("una ventana nueva produce signingDate distinto", async () => {
+      mockGetSignedUrl.mockResolvedValue("https://signed.example.com/get");
+
+      await provider.getPresignedGetUrl("products/abc/a.webp", new Date("2026-06-15T11:59:59.000Z"));
+      await provider.getPresignedGetUrl("products/abc/a.webp", new Date("2026-06-15T12:00:00.000Z"));
+
+      const [first, second] = mockGetSignedUrl.mock.calls.map((c) => (c[2] as { signingDate: Date }).signingDate);
+      expect(first.toISOString()).toBe("2026-06-15T06:00:00.000Z");
+      expect(second.toISOString()).toBe("2026-06-15T12:00:00.000Z");
+    });
+
+    it("rechaza keys inseguras sin firmar", async () => {
+      await expect(provider.getPresignedGetUrl("../escape.png")).rejects.toBeInstanceOf(InvalidDataError);
+      expect(mockGetSignedUrl).not.toHaveBeenCalled();
+    });
   });
 });

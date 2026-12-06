@@ -14,5 +14,5 @@ export const search = async (
 
   const lang = normalizeLang(rawLang);
   const products = await productRepository.search(query, category);
-  return products.map((product) => toPublicProduct(product, lang));
+  return Promise.all(products.map((product) => toPublicProduct(product, lang)));
 };

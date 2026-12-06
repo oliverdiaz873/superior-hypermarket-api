@@ -32,7 +32,7 @@ describe("search.service", () => {
     const result = await searchService.search("arroz", "granos");
 
     expect(mockProductRepository.search).toHaveBeenCalledWith("arroz", "granos");
-    expect(result).toEqual(results.map((product) => toPublicProduct(product)));
+    expect(result).toEqual(await Promise.all(results.map((product) => toPublicProduct(product))));
   });
 
   it("busca productos sin categoría", async () => {
