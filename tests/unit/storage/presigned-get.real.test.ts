@@ -35,9 +35,9 @@ describe("R2StorageProvider.getPresignedGetUrl - firma real", () => {
   it("la URL apunta al endpoint configurado y contiene los parámetros SigV4", async () => {
     const url = await provider.getPresignedGetUrl(key, new Date("2026-06-15T13:00:00.000Z"));
 
-    // El SDK usa virtual-hosted-style: <bucket>.<endpoint-host>
+    // forcePathStyle: <endpoint>/<bucket>/<key> — requerido por Tigris para CORS
     expect(url).toContain(
-      "https://superior-hypermarket-storage.t3.storage.dev/products/abc/original.webp",
+      "https://t3.storage.dev/superior-hypermarket-storage/products/abc/original.webp",
     );
     expect(url).toContain("X-Amz-Algorithm=AWS4-HMAC-SHA256");
     expect(url).toContain(`X-Amz-Expires=${PRESIGN_GET_TTL_SECONDS}`);
