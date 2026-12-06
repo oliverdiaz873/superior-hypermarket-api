@@ -8,7 +8,8 @@ export interface IOrderItem {
   price: number;
   originalPrice?: number;
   discountPercentage?: number;
-  image: string;
+  image?: string;
+  imageKey?: string;
   unit?: string;
   unitQuantity?: number;
   quantity: number;
@@ -56,7 +57,8 @@ const orderItemSchema = new Schema<IOrderItem>(
     price: { type: Number, required: true, min: 0 },
     originalPrice: { type: Number, min: 0 },
     discountPercentage: { type: Number, min: 0, max: 100 },
-    image: { type: String, required: true },
+    image: { type: String },
+    imageKey: { type: String },
     unit: { type: String, trim: true },
     unitQuantity: { type: Number, min: 0 },
     quantity: { type: Number, required: true, min: 1 },

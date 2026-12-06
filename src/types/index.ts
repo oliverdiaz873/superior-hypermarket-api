@@ -100,6 +100,12 @@ export interface Config {
   r2SecretAccessKey?: string;
   r2Bucket?: string;
   r2PublicUrl?: string;
+  s3Endpoint?: string;
+  s3Region: string;
+  s3AccessKeyId?: string;
+  s3SecretAccessKey?: string;
+  s3Bucket?: string;
+  s3PublicUrl?: string;
 }
 
 export type AuditAction =
@@ -468,7 +474,10 @@ export interface OrderItem {
   price: number;
   originalPrice?: number;
   discountPercentage?: number;
-  image: string;
+  /** URL histórica/legacy del snapshot. Con `imageKey` la imagen se re-resuelve en lectura. */
+  image?: string;
+  /** Clave de objeto en storage: fuente de verdad para re-firmar la URL en cada lectura. */
+  imageKey?: string;
   unit?: string;
   unitQuantity?: number;
   quantity: number;

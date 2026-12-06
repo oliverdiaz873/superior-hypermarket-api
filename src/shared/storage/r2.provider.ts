@@ -1,6 +1,7 @@
 import {
   S3Client,
   PutObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
   ListObjectsV2Command,
@@ -25,7 +26,24 @@ export interface R2StorageOptions {
   bucket?: string;
   publicUrl?: string;
   endpoint?: string;
+  region?: string;
 }
+
+/**
+ * Ventana de firma determinista para URLs GET prefirmadas: anclando
+ * `signingDate` al inicio de la ventana UTC de 6h, todas las firmas dentro de
+ * la misma ventana producen la misma URL (facilita caché en CDN/navegador).
+ */
+export const PRESIGN_GET_WINDOW_SECONDS = 6 * 60 * 60;
+
+/**
+ * Vigencia de la URL GET prefirmada: 7 días medidos desde el INICIO de la
+ * ventana de firma. Es el máximo que admite el AWS SDK v3 para URLs SigV4
+ * presignadas ("must have an expiration date less than one week in the
+ * future"), aunque Tigris acepte hasta 90 días. En el peor caso (fin de
+ * ventana) quedan ~6.75 días de validez restante.
+ */
+export const PRESIGN_GET_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * Proveedor de object storage compatible con S3 (Cloudflare R2 en producción).
@@ -42,22 +60,43 @@ export class R2StorageProvider implements ObjectStorageProvider {
 
   constructor(options: R2StorageOptions = {}) {
     const accountId = options.accountId ?? config.r2AccountId ?? "";
-    const accessKeyId = options.accessKeyId ?? config.r2AccessKeyId ?? "";
-    const secretAccessKey = options.secretAccessKey ?? config.r2SecretAccessKey ?? "";
+    const accessKeyId = options.accessKeyId ?? config.s3AccessKeyId ?? config.r2AccessKeyId ?? "";
+    const secretAccessKey = options.secretAccessKey ?? config.s3SecretAccessKey ?? config.r2SecretAccessKey ?? "";
     const endpoint =
       options.endpoint ??
+      config.s3Endpoint ??
       (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : undefined);
+    const region = options.region ?? config.s3Region ?? "auto";
 
-    this.bucket = options.bucket ?? config.r2Bucket ?? "";
-    this.publicBaseUrl = (options.publicUrl ?? config.r2PublicUrl ?? "").replace(/\/+$/, "");
+    this.bucket = options.bucket ?? config.s3Bucket ?? config.r2Bucket ?? "";
+    this.publicBaseUrl = (options.publicUrl ?? config.s3PublicUrl ?? config.r2PublicUrl ?? "").replace(/\/+$/, "");
 
     this.client = new S3Client({
-      region: "auto",
+      region,
       ...(endpoint ? { endpoint } : {}),
       credentials: {
         accessKeyId,
         secretAccessKey,
       },
+    });
+  }
+
+  /**
+   * URL GET prefirmada para leer un objeto del bucket privado. La firma se
+   * ancla al inicio de la ventana UTC de 6h (`signingDate`) y expira 7 días
+   * después (máximo SigV4 del SDK): dos llamadas dentro de la misma ventana
+   * devuelven exactamente la misma URL.
+   */
+  async getPresignedGetUrl(key: string, now: Date = new Date()): Promise<string> {
+    if (!isSafeStorageKey(key)) {
+      throw new InvalidDataError("Invalid storage key");
+    }
+    const windowStartMs =
+      Math.floor(now.getTime() / 1000 / PRESIGN_GET_WINDOW_SECONDS) * PRESIGN_GET_WINDOW_SECONDS * 1000;
+    const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
+    return getSignedUrl(this.client, command, {
+      expiresIn: PRESIGN_GET_TTL_SECONDS,
+      signingDate: new Date(windowStartMs),
     });
   }
 
@@ -84,7 +123,9 @@ export class R2StorageProvider implements ObjectStorageProvider {
     if (!isSafeStorageKey(key)) {
       throw new InvalidDataError("Invalid storage key");
     }
-    return `${this.publicBaseUrl}/${key}`;
+    // Sin base pública configurada (bucket privado) se devuelve la key cruda:
+    // las lecturas reales usan getPresignedGetUrl; este método solo informa.
+    return this.publicBaseUrl ? `${this.publicBaseUrl}/${key}` : key;
   }
 
   async objectExists(key: string): Promise<boolean> {

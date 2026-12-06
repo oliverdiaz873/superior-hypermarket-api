@@ -201,7 +201,7 @@ describe("order.service", () => {
       );
     });
 
-    it("resuelve imageKey a URL pública para OrderItem (fix 0012)", async () => {
+    it("persiste imageKey y omite la URL cuando el producto tiene imageKey", async () => {
       const order = makeOrder();
       mockCartRepository.findByUserId.mockResolvedValue(makeCart());
       mockAddressRepository.findById.mockResolvedValue(makeAddress());
@@ -214,9 +214,12 @@ describe("order.service", () => {
 
       await orderService.create(USER_ID, "address-id", "it-key");
 
-      expect(storageProviderMock.getPublicUrl).toHaveBeenCalledWith("products/tablets/tablet-tcl.png");
-      const createdImage = (mockOrderRepository.create.mock.calls[0][1] as Array<{ image: string }>)[0].image;
-      expect(createdImage).toBe(`https://cdn.test/products/tablets/tablet-tcl.png?v=${encodeURIComponent(new Date("2026-01-01T00:00:00.000Z").toISOString())}`);
+      // No se resuelve ni persiste una URL (sería prefirmada y caducaría):
+      // solo la clave, que se re-firma en cada lectura.
+      expect(storageProviderMock.getPublicUrl).not.toHaveBeenCalled();
+      const createdItem = (mockOrderRepository.create.mock.calls[0][1] as Array<{ image?: string; imageKey?: string }>)[0];
+      expect(createdItem.imageKey).toBe("products/tablets/tablet-tcl.png");
+      expect(createdItem.image).toBeUndefined();
     });
 
     it("hace rollback liberando reservas y eliminando la orden si falla la reserva", async () => {
@@ -617,6 +620,106 @@ describe("order.service", () => {
       const result = await orderService.updateStatusAdmin(ORDER_ID, "confirmed");
 
       expect(result).toMatchObject({ status: "confirmed" });
+    });
+  });
+
+  describe("resolución de imagen en lectura", () => {
+    const updatedAt = new Date("2026-01-01T00:00:00.000Z");
+    const bust = `?v=${encodeURIComponent(updatedAt.toISOString())}`;
+
+    it("imageKey persistido -> URL resuelta en cada lectura", async () => {
+      const order = makeOrder({
+        items: [{ productId: PRODUCT_ID, name: "Arroz 1kg", price: 89.5, imageKey: "products/tablets/t.png", quantity: 2 }],
+      });
+      mockOrderRepository.findById.mockResolvedValue(order);
+
+      const result = await orderService.findById(USER_ID, ORDER_ID);
+
+      expect(storageProviderMock.getPublicUrl).toHaveBeenCalledWith("products/tablets/t.png");
+      expect(result.items[0].image).toBe(`https://cdn.test/products/tablets/t.png${bust}`);
+    });
+
+    it("provider con getPresignedGetUrl -> URL firmada intacta (sin ?v=)", async () => {
+      const signed = "https://bucket.t3.storage.dev/products/a/b.webp?X-Amz-Signature=abc";
+      getStorageProviderMock.mockReturnValue({
+        ...storageProviderMock,
+        getPresignedGetUrl: jest.fn(async () => signed),
+      });
+      const order = makeOrder({
+        items: [{ productId: PRODUCT_ID, name: "Arroz 1kg", price: 89.5, imageKey: "products/a/b.webp", quantity: 1 }],
+      });
+      mockOrderRepository.findById.mockResolvedValue(order);
+
+      const result = await orderService.findById(USER_ID, ORDER_ID);
+
+      expect(result.items[0].image).toBe(signed);
+    });
+
+    it("colección findByUser resuelve la imagen de todos los items", async () => {
+      const orders = [
+        makeOrder({
+          items: [{ productId: PRODUCT_ID, name: "A", price: 1, imageKey: "products/a/1.png", quantity: 1 }],
+        }),
+        makeOrder({
+          id: "64b00000000000000000001002",
+          items: [{ productId: PRODUCT_ID, name: "B", price: 1, image: "/uploads/products/b/2.png", quantity: 1 }],
+        }),
+      ];
+      mockOrderRepository.findByUserId.mockResolvedValue(orders);
+
+      const result = await orderService.findByUser(USER_ID);
+
+      expect(result[0].items[0].image).toBe(`https://cdn.test/products/a/1.png${bust}`);
+      expect(result[1].items[0].image).toBe(`https://cdn.test/products/b/2.png${bust}`);
+      expect(storageProviderMock.getPublicUrl).toHaveBeenCalledWith("products/b/2.png");
+    });
+
+    it("snapshot legacy /uploads/<key> -> clave recuperada y re-resuelta", async () => {
+      const order = makeOrder({
+        items: [{ productId: PRODUCT_ID, name: "Arroz 1kg", price: 89.5, image: "/uploads/products/viejo/foto.png?v=old", quantity: 1 }],
+      });
+      mockOrderRepository.findById.mockResolvedValue(order);
+
+      const result = await orderService.findById(USER_ID, ORDER_ID);
+
+      expect(storageProviderMock.getPublicUrl).toHaveBeenCalledWith("products/viejo/foto.png");
+      expect(result.items[0].image).toBe(`https://cdn.test/products/viejo/foto.png${bust}`);
+    });
+
+    it("clave pending/ nunca se expone", async () => {
+      const order = makeOrder({
+        items: [{ productId: PRODUCT_ID, name: "Arroz 1kg", price: 89.5, imageKey: "pending/tmp.png", quantity: 1 }],
+      });
+      mockOrderRepository.findById.mockResolvedValue(order);
+
+      const result = await orderService.findById(USER_ID, ORDER_ID);
+
+      expect(result.items[0].image).toBe("");
+      expect(storageProviderMock.getPublicUrl).not.toHaveBeenCalled();
+    });
+
+    it("URL externa histórica no recuperable -> se conserva tal cual", async () => {
+      const order = makeOrder({
+        items: [{ productId: PRODUCT_ID, name: "Arroz 1kg", price: 89.5, image: "https://cdn.example.com/old.png", quantity: 1 }],
+      });
+      mockOrderRepository.findById.mockResolvedValue(order);
+
+      const result = await orderService.findById(USER_ID, ORDER_ID);
+
+      expect(result.items[0].image).toBe("https://cdn.example.com/old.png");
+      expect(storageProviderMock.getPublicUrl).not.toHaveBeenCalled();
+    });
+
+    it("imageKey inválido no produce clave inventada ni error", async () => {
+      const order = makeOrder({
+        items: [{ productId: PRODUCT_ID, name: "Arroz 1kg", price: 89.5, imageKey: "../escape.png", image: "", quantity: 1 }],
+      });
+      mockOrderRepository.findById.mockResolvedValue(order);
+
+      const result = await orderService.findById(USER_ID, ORDER_ID);
+
+      expect(result.items[0].image).toBe("");
+      expect(storageProviderMock.getPublicUrl).not.toHaveBeenCalled();
     });
   });
 });

@@ -11,6 +11,7 @@ import { InvalidDataError } from "../../../shared/errors/invalid-data.error";
 import { canTransitionOrderStatus, canTransitionPaymentStatus } from "../../../shared/constants/order-status";
 import { isValidObjectId } from "../../../shared/utils/mongo";
 import { resolveProductImageUrl } from "../../../shared/utils/resolve-product-image";
+import { isSafeStorageKey } from "../../../shared/storage/uploads.constants";
 import { generateOrderNumber } from "../utils/order-number";
 import { ORDER_SORT_FIELDS } from "../constants/order-sort-fields";
 import type {
@@ -55,12 +56,54 @@ const refineSortBy = (value: unknown): OrderSortField | undefined => {
   return undefined;
 };
 
-const toResponse = (order: Order) => ({
+/**
+ * Extrae una clave de storage recuperable de forma segura desde el snapshot
+ * histórico `image`. Solo formatos deterministas: `/uploads/<key>` (provider
+ * local) y `products/<key>` crudo (seed/migración 0012). Las URLs absolutas
+ * externas no se parsean: no hay forma fiable de saber si su path es una key
+ * nuestra, así que se conserva el valor almacenado.
+ */
+const extractOrderImageKey = (image?: string): string | null => {
+  if (!image) return null;
+  const path = image.split(/[?#]/)[0];
+  if (path.startsWith("/uploads/")) {
+    const key = path.slice("/uploads/".length);
+    return key || null;
+  }
+  if (path.startsWith("products/")) return path;
+  return null;
+};
+
+/**
+ * Resuelve la URL de imagen de un item de pedido en lectura:
+ * 1. `imageKey` persistido (pedidos nuevos) -> URL prefirmada fresca.
+ * 2. Key recuperada del snapshot legacy (`/uploads/`, `products/`) -> igual.
+ * 3. Cualquier otro valor -> se devuelve tal cual (URL externa/estática).
+ * `pending/` nunca se expone; claves que no pasan isSafeStorageKey no se usan.
+ */
+const resolveOrderItemImage = async (item: OrderItem, version: Date): Promise<string> => {
+  const key = item.imageKey ?? extractOrderImageKey(item.image);
+  if (key) {
+    if (key.startsWith("pending/")) return "";
+    if (isSafeStorageKey(key)) {
+      const url = await resolveProductImageUrl({ imageKey: key, updatedAt: version });
+      if (url) return url;
+    }
+  }
+  return item.image ?? "";
+};
+
+const toResponse = async (order: Order) => ({
   id: order.id,
   userId: order.userId,
   orderNumber: order.orderNumber,
   idempotencyKey: order.idempotencyKey,
-  items: order.items,
+  items: await Promise.all(
+    order.items.map(async (item) => ({
+      ...item,
+      image: await resolveOrderItemImage(item, order.updatedAt),
+    }))
+  ),
   shippingAddress: order.shippingAddress,
   totalItems: order.totalItems,
   subtotal: order.subtotal,
@@ -71,12 +114,14 @@ const toResponse = (order: Order) => ({
   updatedAt: order.updatedAt,
 });
 
+type OrderResponse = Awaited<ReturnType<typeof toResponse>>;
+
 const applyStatusTransition = async (
   order: Order,
   newStatus: OrderStatus,
   actorId?: string,
   note?: string
-): Promise<ReturnType<typeof toResponse>> => {
+): Promise<OrderResponse> => {
   const historyEntry = { status: newStatus, changedAt: new Date(), by: actorId, note };
   let updated = await orderRepository.updateStatus(order.id, order.status, newStatus, historyEntry);
   if (!updated) {
@@ -159,7 +204,8 @@ export const create = async (userId: string, addressId: string, idempotencyKey?:
       price: item.unitPrice ?? product.price,
       originalPrice: item.originalPrice,
       discountPercentage: item.discountPercentage,
-      image: resolveProductImageUrl(product) ?? "",
+      image: product.imageKey ? undefined : ((await resolveProductImageUrl(product)) ?? ""),
+      imageKey: product.imageKey,
       unit: product.unit,
       unitQuantity: product.unitQuantity,
       quantity: item.quantity,
@@ -230,7 +276,7 @@ export const create = async (userId: string, addressId: string, idempotencyKey?:
 
 export const findByUser = async (userId: string) => {
   const orders = await orderRepository.findByUserId(userId);
-  return orders.map(toResponse);
+  return Promise.all(orders.map(toResponse));
 };
 
 export const findById = async (userId: string, orderId: string) => {
@@ -360,11 +406,13 @@ const enrichCustomer = async (items: Order[]): Promise<AdminOrder[]> => {
   const users = await userRepository.findByIds(ids);
   const byId = new Map(users.map((user) => [user.id, user]));
 
-  return items.map((order) => {
-    const user = byId.get(order.userId);
-    return {
-      ...toResponse(order),
-      ...(user ? { customer: { id: user.id, name: user.name, email: user.email } } : {}),
-    };
-  });
+  return Promise.all(
+    items.map(async (order) => {
+      const user = byId.get(order.userId);
+      return {
+        ...(await toResponse(order)),
+        ...(user ? { customer: { id: user.id, name: user.name, email: user.email } } : {}),
+      };
+    })
+  );
 };

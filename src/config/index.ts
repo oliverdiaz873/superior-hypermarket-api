@@ -63,6 +63,12 @@ const config: Config = {
   r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY || undefined,
   r2Bucket: process.env.R2_BUCKET || undefined,
   r2PublicUrl: process.env.R2_PUBLIC_URL || undefined,
+  s3Endpoint: process.env.S3_ENDPOINT || undefined,
+  s3Region: process.env.S3_REGION || "auto",
+  s3AccessKeyId: process.env.S3_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY_ID || undefined,
+  s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY || process.env.R2_SECRET_ACCESS_KEY || undefined,
+  s3Bucket: process.env.S3_BUCKET || process.env.R2_BUCKET || undefined,
+  s3PublicUrl: process.env.S3_PUBLIC_URL || process.env.R2_PUBLIC_URL || undefined,
 };
 
 export default config;
