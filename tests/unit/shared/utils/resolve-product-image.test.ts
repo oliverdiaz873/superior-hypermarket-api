@@ -7,7 +7,10 @@ jest.mock("../../../../src/shared/storage/storage.factory", () => ({
 
 const getStorageProviderMock = getStorageProvider as jest.Mock;
 
-const makeProvider = (publicUrl: (key: string) => string, presignedGetUrl?: (key: string) => Promise<string>) => ({
+const makeProvider = (
+  publicUrl: (key: string) => string,
+  presignedGetUrl?: (key: string) => Promise<string>,
+) => ({
   name: "local" as const,
   getPresignedUploadUrl: jest.fn(),
   getPublicUrl: jest.fn(publicUrl),
@@ -30,7 +33,10 @@ describe("resolveProductImageUrl", () => {
   it("imageKey + updatedAt -> URL pública + ?v=", async () => {
     getStorageProviderMock.mockReturnValue(makeProvider((key) => `https://cdn.test/${key}`));
 
-    const url = await resolveProductImageUrl({ imageKey: "products/tablets/tablet-tcl.png", updatedAt });
+    const url = await resolveProductImageUrl({
+      imageKey: "products/tablets/tablet-tcl.png",
+      updatedAt,
+    });
 
     expect(getStorageProviderMock).toHaveBeenCalled();
     expect(url).toBe(`https://cdn.test/products/tablets/tablet-tcl.png${bust}`);
@@ -48,9 +54,13 @@ describe("resolveProductImageUrl", () => {
   });
 
   it("provider con getPresignedGetUrl -> URL devuelta intacta, sin parámetro v", async () => {
-    const signed = "https://bucket.t3.storage.dev/products/a/b.webp?X-Amz-Signature=abc&X-Amz-Expires=604800";
+    const signed =
+      "https://bucket.t3.storage.dev/products/a/b.webp?X-Amz-Signature=abc&X-Amz-Expires=604800";
     getStorageProviderMock.mockReturnValue(
-      makeProvider((key) => `https://cdn.test/${key}`, async () => signed),
+      makeProvider(
+        (key) => `https://cdn.test/${key}`,
+        async () => signed,
+      ),
     );
 
     const url = await resolveProductImageUrl({ imageKey: "products/a/b.webp", updatedAt });
@@ -102,7 +112,10 @@ describe("resolveProductImageUrl", () => {
   });
 
   it("https://...?foo=1 -> URL + &v=", async () => {
-    const url = await resolveProductImageUrl({ image: "https://example.com/arroz.png?foo=1", updatedAt });
+    const url = await resolveProductImageUrl({
+      image: "https://example.com/arroz.png?foo=1",
+      updatedAt,
+    });
 
     expect(url).toBe(
       `https://example.com/arroz.png?foo=1&v=${encodeURIComponent(updatedAt.toISOString())}`,
@@ -116,7 +129,9 @@ describe("resolveProductImageUrl", () => {
   });
 
   it("null/undefined -> null", async () => {
-    expect(await resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt })).toBeNull();
+    expect(
+      await resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt }),
+    ).toBeNull();
     expect(
       await resolveProductImageUrl({ image: undefined, imageKey: undefined, updatedAt: undefined }),
     ).toBeNull();
@@ -124,7 +139,10 @@ describe("resolveProductImageUrl", () => {
   });
 
   it("products/... sin imageKey -> null (no reintroduce bug legacy)", async () => {
-    const url = await resolveProductImageUrl({ image: "products/tablets/tablet-tcl.png", updatedAt });
+    const url = await resolveProductImageUrl({
+      image: "products/tablets/tablet-tcl.png",
+      updatedAt,
+    });
 
     expect(getStorageProviderMock).not.toHaveBeenCalled();
     expect(url).toBeNull();

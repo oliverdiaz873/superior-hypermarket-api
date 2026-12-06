@@ -1,4 +1,7 @@
-import { R2StorageProvider, PRESIGN_GET_TTL_SECONDS } from "../../../src/shared/storage/r2.provider";
+import {
+  R2StorageProvider,
+  PRESIGN_GET_TTL_SECONDS,
+} from "../../../src/shared/storage/r2.provider";
 
 /**
  * Prueba de determinismo REAL de la firma SigV4 (sin mocks): getSignedUrl es
@@ -33,7 +36,9 @@ describe("R2StorageProvider.getPresignedGetUrl - firma real", () => {
     const url = await provider.getPresignedGetUrl(key, new Date("2026-06-15T13:00:00.000Z"));
 
     // El SDK usa virtual-hosted-style: <bucket>.<endpoint-host>
-    expect(url).toContain("https://superior-hypermarket-storage.t3.storage.dev/products/abc/original.webp");
+    expect(url).toContain(
+      "https://superior-hypermarket-storage.t3.storage.dev/products/abc/original.webp",
+    );
     expect(url).toContain("X-Amz-Algorithm=AWS4-HMAC-SHA256");
     expect(url).toContain(`X-Amz-Expires=${PRESIGN_GET_TTL_SECONDS}`);
     // signingDate anclado a las 12:00 UTC (inicio de la ventana de la fecha de prueba)
