@@ -10,27 +10,11 @@ Este repositorio es la **Backend API (API central)** del ecosistema **Hipermerca
 Superior**. Es consumida por los tres clientes del sistema: los dos storefronts de
 clientes y el panel administrativo.
 
-```
-                    Hipermercado Superior Ecosystem
+La arquitectura global del ecosistema en producción (Vercel, Render, MongoDB Atlas y Tigris) se mantiene como fuente de verdad en `superior-hypermarket-infrastructure`. El diagrama siguiente es la vista oficial:
 
-        superior-hypermarket-api
-                         Express REST API
-                                  |
-        -----------------------------------------------------------------
-        |                           |                            |
-        |                           |                            |
-superior-hypermarket-    superior-hypermarket-      superior-hypermarket-
-storefront-next          storefront-angular         dashboard
+![Diagrama de arquitectura de despliegue del ecosistema Hipermercado Superior](https://raw.githubusercontent.com/oliverdiaz873/superior-hypermarket-infrastructure/main/docs/architecture/deployment-architecture.svg)
 
-   Next.js Storefront         Angular Storefront      Angular Admin Dashboard
-      (Customer App)            (Customer App)              (Admin App)
-                                  |
-                                  ▼
-                             MongoDB
-
-                  superior-hypermarket-e2e (Playwright)
-                  E2E central que valida el ecosistema completo
-```
+[Consultar el diagrama original en el repositorio de infraestructura](https://github.com/oliverdiaz873/superior-hypermarket-infrastructure/blob/main/docs/architecture/deployment-architecture.svg)
 
 | Repository | Type | Technology | Purpose |
 |------------|------|------------|---------|
