@@ -21,3 +21,10 @@ export const offersRateLimit = rateLimit({
   limiterName: "offers",
   keyGenerator: getUserAndIpKeys,
 });
+
+export const bannersRateLimit = rateLimit({
+  windowMs: config.bannersRateLimitWindowMs,
+  max: config.bannersRateLimitMaxRequests,
+  limiterName: "banners",
+  keyGenerator: getUserAndIpKeys,
+});

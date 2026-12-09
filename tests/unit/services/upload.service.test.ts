@@ -94,4 +94,39 @@ describe("upload.service (presigned)", () => {
       createPresignedUpload({ productId: "8f3a", fileName: "  ", contentType: "image/webp" })
     ).rejects.toThrow(InvalidDataError);
   });
+
+  it("crea una key bajo banners/ cuando purpose=banner", async () => {
+    const result = await createPresignedUpload({
+      bannerId: "64b0000000000000000000b1",
+      fileName: "hero.webp",
+      contentType: "image/webp",
+      purpose: "banner",
+    });
+
+    expect(result.key).toMatch(/^banners\/64b0000000000000000000b1\/[0-9a-f-]{36}\.webp$/);
+    expect(result.bannerId).toBe("64b0000000000000000000b1");
+    expect(result.purpose).toBe("banner");
+  });
+
+  it("usa banners/pending/ cuando purpose=banner sin bannerId", async () => {
+    const result = await createPresignedUpload({
+      fileName: "hero.png",
+      contentType: "image/png",
+      purpose: "banner",
+    });
+
+    expect(result.key).toMatch(/^banners\/pending\/[0-9a-f-]{36}\.png$/);
+    expect(result.bannerId).toBeUndefined();
+  });
+
+  it("rechaza un bannerId inseguro", async () => {
+    await expect(
+      createPresignedUpload({
+        bannerId: "../escape",
+        fileName: "a.webp",
+        contentType: "image/webp",
+        purpose: "banner",
+      })
+    ).rejects.toThrow(InvalidDataError);
+  });
 });

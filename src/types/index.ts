@@ -88,6 +88,8 @@ export interface Config {
   catalogRateLimitMaxRequests: number;
   offersRateLimitWindowMs: number;
   offersRateLimitMaxRequests: number;
+  bannersRateLimitWindowMs: number;
+  bannersRateLimitMaxRequests: number;
   e2eDisableAuthRateLimit: boolean;
   storageProvider: "local" | "s3";
   storageLocalDir: string;
@@ -125,6 +127,10 @@ export type AuditAction =
   | "UPDATE_OFFER"
   | "DELETE_OFFER"
   | "RESTORE_OFFER"
+  | "CREATE_BANNER"
+  | "UPDATE_BANNER"
+  | "DELETE_BANNER"
+  | "REORDER_BANNERS"
   | "CREATE_USER"
   | "UPDATE_USER"
   | "DELETE_USER"
@@ -353,6 +359,56 @@ export interface OfferResponse {
   categoryId: string;
   unit?: string;
   unitQuantity?: number;
+}
+
+export interface BannerTranslation {
+  altText?: string;
+}
+
+export interface BannerTranslations {
+  en?: BannerTranslation;
+}
+
+/**
+ * Banner tal como se persiste (sin URLs resueltas). El campo raíz `altText`
+ * es español; `translations.en.altText` es la traducción inglesa opcional.
+ */
+export interface BannerData {
+  id: string;
+  name: string;
+  imageDesktopKey: string;
+  imageMobileKey?: string;
+  altText: string;
+  linkUrl?: string;
+  position: number;
+  isActive: boolean;
+  startDate?: Date;
+  endDate?: Date;
+  translations?: BannerTranslations;
+}
+
+/**
+ * Banner administrativo: igual que `BannerData` más las URLs de imagen
+ * resueltas para previsualización en el Dashboard (las keys siguen expuestas
+ * porque el consumidor es admin).
+ */
+export interface AdminBanner extends BannerData {
+  imageDesktopUrl: string | null;
+  imageMobileUrl: string | null;
+}
+
+/**
+ * Contrato público de banners para los storefronts. Solo contiene lo
+ * necesario para renderizar el carrusel: sin nombre interno, keys, estado,
+ * fechas ni metadatos administrativos. El orden del array ya es el orden de
+ * visualización (position asc, createdAt asc).
+ */
+export interface BannerResponse {
+  id: string;
+  altText: string;
+  linkUrl?: string;
+  imageDesktopUrl: string | null;
+  imageMobileUrl: string | null;
 }
 
 export interface User {
