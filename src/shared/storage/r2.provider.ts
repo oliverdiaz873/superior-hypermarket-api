@@ -16,7 +16,11 @@ import {
   StorageObjectInfo,
   ImageInspection,
 } from "./object-storage.provider";
-import { isSafeStorageKey, isSafeStoragePrefix, ALLOWED_IMAGE_MIME_TYPES } from "./uploads.constants";
+import {
+  isSafeStorageKey,
+  isSafeStoragePrefix,
+  ALLOWED_IMAGE_MIME_TYPES,
+} from "./uploads.constants";
 import { InvalidDataError } from "../errors/invalid-data.error";
 
 export interface R2StorageOptions {
@@ -61,7 +65,8 @@ export class R2StorageProvider implements ObjectStorageProvider {
   constructor(options: R2StorageOptions = {}) {
     const accountId = options.accountId ?? config.r2AccountId ?? "";
     const accessKeyId = options.accessKeyId ?? config.s3AccessKeyId ?? config.r2AccessKeyId ?? "";
-    const secretAccessKey = options.secretAccessKey ?? config.s3SecretAccessKey ?? config.r2SecretAccessKey ?? "";
+    const secretAccessKey =
+      options.secretAccessKey ?? config.s3SecretAccessKey ?? config.r2SecretAccessKey ?? "";
     const endpoint =
       options.endpoint ??
       config.s3Endpoint ??
@@ -69,10 +74,19 @@ export class R2StorageProvider implements ObjectStorageProvider {
     const region = options.region ?? config.s3Region ?? "auto";
 
     this.bucket = options.bucket ?? config.s3Bucket ?? config.r2Bucket ?? "";
-    this.publicBaseUrl = (options.publicUrl ?? config.s3PublicUrl ?? config.r2PublicUrl ?? "").replace(/\/+$/, "");
+    this.publicBaseUrl = (
+      options.publicUrl ??
+      config.s3PublicUrl ??
+      config.r2PublicUrl ??
+      ""
+    ).replace(/\/+$/, "");
 
     this.client = new S3Client({
       region,
+      // Path-style (<endpoint>/<bucket>/<key>): Tigris solo devuelve headers
+      // CORS en este formato; virtual-hosted (<bucket>.<endpoint>) bloquea el
+      // PUT presignado desde el navegador. R2 también admite path-style.
+      forcePathStyle: true,
       ...(endpoint ? { endpoint } : {}),
       credentials: {
         accessKeyId,
@@ -92,7 +106,9 @@ export class R2StorageProvider implements ObjectStorageProvider {
       throw new InvalidDataError("Invalid storage key");
     }
     const windowStartMs =
-      Math.floor(now.getTime() / 1000 / PRESIGN_GET_WINDOW_SECONDS) * PRESIGN_GET_WINDOW_SECONDS * 1000;
+      Math.floor(now.getTime() / 1000 / PRESIGN_GET_WINDOW_SECONDS) *
+      PRESIGN_GET_WINDOW_SECONDS *
+      1000;
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
     return getSignedUrl(this.client, command, {
       expiresIn: PRESIGN_GET_TTL_SECONDS,
@@ -149,7 +165,10 @@ export class R2StorageProvider implements ObjectStorageProvider {
       const contentType = head.ContentType ?? "";
       return {
         exists: true,
-        validContentType: Object.prototype.hasOwnProperty.call(ALLOWED_IMAGE_MIME_TYPES, contentType),
+        validContentType: Object.prototype.hasOwnProperty.call(
+          ALLOWED_IMAGE_MIME_TYPES,
+          contentType,
+        ),
       };
     } catch {
       return { exists: false, validContentType: false };
@@ -169,7 +188,7 @@ export class R2StorageProvider implements ObjectStorageProvider {
           Bucket: this.bucket,
           Prefix: prefix,
           ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
-        })
+        }),
       );
 
       for (const content of response.Contents ?? []) {
@@ -199,7 +218,7 @@ export class R2StorageProvider implements ObjectStorageProvider {
     for (let i = 0; i < objects.length; i += 1000) {
       const batch = objects.slice(i, i + 1000).map((obj) => ({ Key: obj.key }));
       const response = await this.client.send(
-        new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: batch, Quiet: true } })
+        new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: batch, Quiet: true } }),
       );
       if (response.Errors && response.Errors.length > 0) {
         const failed = response.Errors.map((e) => e.Key ?? "?").join(", ");
