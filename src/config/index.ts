@@ -48,6 +48,8 @@ const config: Config = {
   catalogRateLimitMaxRequests: readRateLimitInteger("CATALOG_RATE_LIMIT_MAX_REQUESTS", 120),
   offersRateLimitWindowMs: readRateLimitInteger("OFFERS_RATE_LIMIT_WINDOW_MS", 60_000),
   offersRateLimitMaxRequests: readRateLimitInteger("OFFERS_RATE_LIMIT_MAX_REQUESTS", 120),
+  bannersRateLimitWindowMs: readRateLimitInteger("BANNERS_RATE_LIMIT_WINDOW_MS", 60_000),
+  bannersRateLimitMaxRequests: readRateLimitInteger("BANNERS_RATE_LIMIT_MAX_REQUESTS", 120),
   e2eDisableAuthRateLimit: process.env.E2E_DISABLE_AUTH_RATE_LIMIT === "true",
   storageProvider,
   storageLocalDir: process.env.STORAGE_LOCAL_DIR || path.resolve(process.cwd(), "storage"),

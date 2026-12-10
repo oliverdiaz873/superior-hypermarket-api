@@ -8,6 +8,8 @@ export const KEY_DIR_PRODUCTS = "products";
 
 export const KEY_DIR_PENDING = "pending";
 
+export const KEY_DIR_BANNERS = "banners";
+
 export type ImageMimeType = "image/jpeg" | "image/png" | "image/webp" | "image/avif" | "image/gif";
 
 export const ALLOWED_IMAGE_MIME_TYPES: Record<ImageMimeType, string[]> = {
@@ -43,6 +45,13 @@ export const buildProductImageKey = (productId: string, extension: string): stri
 
 export const buildPendingKey = (extension: string): string => `${KEY_DIR_PENDING}/${randomUUID()}.${extension.toLowerCase()}`;
 
+/**
+ * Genera una key de imagen para un banner. El scope es el id del banner o
+ * `pending` cuando la subida precede a la creación del documento.
+ */
+export const buildBannerImageKey = (scope: string, extension: string): string =>
+  `${KEY_DIR_BANNERS}/${scope}/${randomUUID()}.${extension.toLowerCase()}`;
+
 /** IDs de producto admitidos como parte de una key (UUID, slugs legacy, etc.). */
 export const isSafeProductId = (id: string): boolean => /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 
@@ -50,7 +59,7 @@ export const isSafeProductId = (id: string): boolean => /^[a-zA-Z0-9_-]{1,128}$/
  * Directorios raíz soportados para las keys de objetos. Toda key de storage debe
  * vivir bajo uno de estos prefijos; cualquier otro top-level se rechaza.
  */
-export const STORAGE_TOP_DIRS = ["products", "pending"] as const;
+export const STORAGE_TOP_DIRS = ["products", "pending", "banners"] as const;
 
 export type StorageTopDir = (typeof STORAGE_TOP_DIRS)[number];
 

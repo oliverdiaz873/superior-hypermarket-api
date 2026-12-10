@@ -19,7 +19,10 @@ const cacheBust = (url: string, version?: Date): string => {
   return `${url}${prefix}v=${encodeURIComponent(version.toISOString())}`;
 };
 
-const resolveImageKeyUrl = async (imageKey: string, version?: Date): Promise<string | null> => {
+export const resolveImageKeyUrl = async (
+  imageKey: string,
+  version?: Date,
+): Promise<string | null> => {
   const provider = getStorageProvider();
   if (provider.getPresignedGetUrl) {
     // URL SigV4: se devuelve intacta. El query string está firmado; añadir

@@ -771,6 +771,87 @@ define en su fase de integración; aquí solo se documenta su existencia.
 
 ---
 
+## 15bis. Banners API
+
+Banners publicitarios del carrusel del storefront. Las imágenes viven en el
+bucket privado de storage (`banners/`) y se entregan como URLs GET prefirmadas
+(mismo mecanismo que productos); el bucket nunca es público.
+
+### GET /api/banners (público)
+
+Devuelve únicamente los banners publicables: `isActive: true`, no eliminados
+(soft-delete) y dentro de su ventana de publicación (`startDate`/`endDate`
+ausentes o nulos = sin límite temporal). Orden determinista: `position` asc,
+`createdAt` asc.
+
+**Query params:**
+- `lang` → `es | en` (localiza `altText` desde `translations.en.altText` con
+  fallback al español raíz; cualquier otro valor = español)
+
+**Rate limit:** `bannersRateLimit` (env `BANNERS_RATE_LIMIT_WINDOW_MS`,
+`BANNERS_RATE_LIMIT_MAX_REQUESTS`; 60 s / 120 por defecto).
+
+**Response (`BannerResponse[]`):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "665f1a2b3c4d5e6f7a8b9c0d",
+      "altText": "Ofertas en frutas y verduras",
+      "linkUrl": "/ofertas",
+      "imageDesktopUrl": "https://<bucket>.t3.storage.dev/banners/<id>/<uuid>.webp?X-Amz-...",
+      "imageMobileUrl": "https://<bucket>.t3.storage.dev/banners/<id>/<uuid>.webp?X-Amz-..."
+    }
+  ]
+}
+```
+
+- `linkUrl` solo aparece si existe; `imageMobileUrl` es `null` cuando el banner
+  no tiene imagen móvil (el consumidor debe usar `imageDesktopUrl`).
+- **No se exponen** `name`, storage keys, `position`, `isActive`, fechas ni
+  `translations`.
+- Sin banners publicables → `data: []`.
+- **Caché:** las URLs firmadas son deterministas dentro de la ventana de firma
+  del provider (~6 h) y vigentes hasta 7 días. El JSON **no debe cachearse**
+  más tiempo del que las URLs puedan seguir válidas: los storefronts deben
+  revalidar periódicamente (p. ej. ISR ~300 s en Next.js, fetch en carga en
+  Angular).
+
+### Endpoints administrativos (`/api/admin/banners`)
+
+Todos requieren `Authorization: Bearer <token>` con rol `admin`
+(`authMiddleware` + `authorizeRole("admin")`). Las mutaciones quedan auditadas
+(`CREATE_BANNER`, `UPDATE_BANNER`, `DELETE_BANNER`, `REORDER_BANNERS`).
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/admin/banners` | Lista todos los banners (orden `position`, `createdAt`) con URLs resueltas para preview |
+| GET | `/api/admin/banners/:id` | Detalle de un banner |
+| POST | `/api/admin/banners` | Crea (201). Body: `name`, `imageDesktopKey` (req), `imageMobileKey?`, `altText` (req), `linkUrl?`, `position?` (defecto: max+1), `isActive?` (defecto `true`), `startDate?`, `endDate?`, `translations.en.altText?` |
+| PATCH | `/api/admin/banners/:id` | Actualización parcial de los mismos campos. `null` limpia `imageMobileKey`, `linkUrl`, `startDate` y `translations` |
+| PUT | `/api/admin/banners/order` | Body `{ "ids": ["<id>", ...] }`: reordenamiento completo. `ids` debe contener **exactamente** el conjunto de banners no eliminados (sin duplicados); las posiciones se reescriben como `0..n-1`. No es atómico: un fallo parcial deja posiciones enteras consistentes y reintentar converge |
+| DELETE | `/api/admin/banners/:id` | Soft-delete (204) + borrado de los objetos de imagen que ningún otro banner no eliminado referencie |
+
+**`linkUrl`:** rutas internas `/...` (nunca `//` protocol-relative) o URLs
+absolutas `http(s)`. Se rechazan `javascript:`, `data:`, `file:` y cualquier
+otro esquema.
+
+**Fechas:** `startDate`/`endDate` opcionales; `startDate` no puede ser
+posterior a `endDate`. `null` en PATCH limpia el límite.
+
+**Imágenes:** las keys deben pertenecer a `banners/` (`isSafeStorageKey` +
+prefijo) y el objeto debe existir y ser una imagen válida (`inspectImage`).
+La subida usa `POST /api/admin/uploads/presigned` con `purpose: "banner"` y
+`bannerId` opcional (keys `banners/<bannerId|pending>/<uuid>.<ext>`); los
+límites MIME/tamaño son los del endpoint compartido.
+
+**Respuesta admin (`AdminBanner`):** igual que `BannerData` más
+`imageDesktopUrl` e `imageMobileUrl` resueltas (previsualización en Dashboard).
+
+---
+
 ## 16. Versioning (decisión actual)
 
 **Decisión (ADR-015):** se mantiene `/api` **sin versionado** por ahora. La

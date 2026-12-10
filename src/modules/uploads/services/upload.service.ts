@@ -7,12 +7,14 @@ import {
   isSafeProductId,
   buildProductImageKey,
   buildPendingKey,
+  buildBannerImageKey,
 } from "../../../shared/storage/uploads.constants";
 
-export type UploadPurpose = "product" | "pending";
+export type UploadPurpose = "product" | "pending" | "banner";
 
 export interface CreatePresignedUploadParams {
   productId?: string;
+  bannerId?: string;
   fileName: string;
   contentType: string;
   purpose?: string;
@@ -24,10 +26,12 @@ export interface CreatePresignedUploadResult {
   expiresInSeconds: number;
   key: string;
   productId?: string;
+  bannerId?: string;
   purpose: UploadPurpose;
 }
 
-const resolvePurpose = (value: unknown): UploadPurpose => (value === "pending" ? "pending" : "product");
+const resolvePurpose = (value: unknown): UploadPurpose =>
+  value === "pending" ? "pending" : value === "banner" ? "banner" : "product";
 
 const validateAndGetExtension = (fileName: string, contentType: string): string => {
   if (typeof contentType !== "string" || !isAllowedImageMime(contentType)) {
@@ -51,6 +55,7 @@ export const createPresignedUpload = async (
   const provider = getStorageProvider();
 
   const productId = purpose === "product" ? params.productId : undefined;
+  const bannerId = purpose === "banner" ? params.bannerId : undefined;
 
   if (purpose === "product") {
     if (typeof productId !== "string" || !isSafeProductId(productId)) {
@@ -58,7 +63,16 @@ export const createPresignedUpload = async (
     }
   }
 
-  const key = productId ? buildProductImageKey(productId, extension) : buildPendingKey(extension);
+  if (purpose === "banner" && bannerId !== undefined && !isSafeProductId(bannerId)) {
+    throw new InvalidDataError("bannerId is invalid");
+  }
+
+  const key =
+    purpose === "banner"
+      ? buildBannerImageKey(bannerId ?? "pending", extension)
+      : productId
+        ? buildProductImageKey(productId, extension)
+        : buildPendingKey(extension);
 
   const { uploadUrl, publicUrl, expiresInSeconds } = await provider.getPresignedUploadUrl({
     key,
@@ -66,5 +80,5 @@ export const createPresignedUpload = async (
     expiresInSeconds: config.uploadPresignExpiresSeconds,
   });
 
-  return { uploadUrl, publicUrl, expiresInSeconds, key, productId, purpose };
+  return { uploadUrl, publicUrl, expiresInSeconds, key, productId, bannerId, purpose };
 };
